@@ -25,7 +25,7 @@ import java.util.UUID;
  * Squad command grid on the right of the tactical view, plus match wargear and reinforce.
  */
 public final class TacticalCommandBar {
-	public static final int BUTTON_SIZE = 24;
+	public static final int BUTTON_SIZE = TacticalChrome.BUTTON;
 	public static final int GAP = 4;
 	public static final int LABEL_H = 10;
 	public static final int COUNT = 4;
@@ -62,7 +62,7 @@ public final class TacticalCommandBar {
 	private TacticalCommandBar() {
 	}
 
-	public record Layout(int left, int top, int width, int height, int buttonCount) {
+	public record Layout(int left, int top, int width, int height, int buttonCount, int contentTop) {
 		public boolean hitBar(double mouseX, double mouseY) {
 			return mouseX >= this.left && mouseX < this.left + this.width
 				&& mouseY >= this.top && mouseY < this.top + this.height;
@@ -73,12 +73,19 @@ public final class TacticalCommandBar {
 				return -1;
 			}
 			int col = (int) ((mouseX - this.left - TacticalChrome.GRID_PAD) / TacticalChrome.GRID_CELL);
-			int row = (int) ((mouseY - this.top - TacticalChrome.GRID_PAD) / TacticalChrome.GRID_CELL);
+			int row = (int) ((mouseY - this.contentTop - TacticalChrome.GRID_PAD) / TacticalChrome.GRID_CELL);
 			if (col < 0 || col >= TacticalChrome.GRID_COLS || row < 0) {
 				return -1;
 			}
 			int index = row * TacticalChrome.GRID_COLS + col;
 			if (index < 0 || index >= this.buttonCount) {
+				return -1;
+			}
+			int inset = (TacticalChrome.GRID_CELL - TacticalChrome.BUTTON) / 2;
+			int localX = (int) (mouseX - this.left - TacticalChrome.GRID_PAD) % TacticalChrome.GRID_CELL;
+			int localY = (int) (mouseY - this.contentTop - TacticalChrome.GRID_PAD) % TacticalChrome.GRID_CELL;
+			if (localX < inset || localX >= inset + TacticalChrome.BUTTON
+				|| localY < inset || localY >= inset + TacticalChrome.BUTTON) {
 				return -1;
 			}
 			return index;
@@ -91,7 +98,7 @@ public final class TacticalCommandBar {
 
 		public int buttonCenterY(int index) {
 			int row = index / TacticalChrome.GRID_COLS;
-			return this.top + TacticalChrome.GRID_PAD + row * TacticalChrome.GRID_CELL + TacticalChrome.GRID_CELL / 2;
+			return this.contentTop + TacticalChrome.GRID_PAD + row * TacticalChrome.GRID_CELL + TacticalChrome.GRID_CELL / 2;
 		}
 	}
 
@@ -145,8 +152,9 @@ public final class TacticalCommandBar {
 			TacticalChrome.gridLeft(screenWidth),
 			TacticalChrome.gridTop(screenHeight, count),
 			TacticalChrome.gridWidth(),
-			TacticalChrome.gridHeight(count),
-			count
+			TacticalChrome.gridPanelHeight(count),
+			count,
+			TacticalChrome.gridContentTop(screenHeight, count)
 		);
 	}
 
@@ -191,8 +199,7 @@ public final class TacticalCommandBar {
 	}
 
 	public static int render(GuiGraphics graphics, Font font, Minecraft mc, Layout layout, int mouseX, int mouseY) {
-		graphics.fill(layout.left, layout.top, layout.left + layout.width, layout.top + layout.height, 0xCC1A100C);
-		graphics.renderOutline(layout.left, layout.top, layout.width, layout.height, 0xFFD4A574);
+		TacticalFrame.draw(graphics, layout.left, layout.top, layout.width, layout.height);
 		boolean selected = hasSelectedSquads();
 		boolean canShield = selected && hasShieldCapableSelection(mc);
 		int hovered = layout.hitButton(mouseX, mouseY);
@@ -409,7 +416,9 @@ public final class TacticalCommandBar {
 		int cy = layout.buttonCenterY(STANCE);
 		drawSquareButton(graphics, cx, cy, hovered, active, false);
 		if (active) {
-			fillInnerSquare(graphics, cx, cy, 3, stanceTint(stance));
+			int x = cx - BUTTON_SIZE / 2;
+			int y = cy + BUTTON_SIZE / 2 - 4;
+			graphics.fill(x + 4, y, x + BUTTON_SIZE - 4, y + 3, stanceTint(stance));
 		}
 		drawIcon(graphics, stanceIcon(stance), cx, cy, active);
 	}
@@ -504,33 +513,20 @@ public final class TacticalCommandBar {
 	}
 
 	private static void drawCenteredIcon(GuiGraphics graphics, Font font, Component text, int cx, int cy, boolean active) {
-		int color = active ? SakuraStyle.INK : SakuraStyle.INK_DISABLED;
+		int color = active ? TacticalFrame.GOLD_HI : TacticalFrame.TEXT_MUTED;
 		int tw = font.width(text);
 		graphics.drawString(font, text, cx - tw / 2, cy - 4, color, false);
 	}
 
 	private static void drawLabel(GuiGraphics graphics, Font font, Component text, int cx, int y, boolean active) {
-		int color = active ? SakuraStyle.INK : SakuraStyle.INK_DISABLED;
+		int color = active ? TacticalFrame.TEXT : TacticalFrame.TEXT_MUTED;
 		SakuraStyle.drawCentered(graphics, font, text, cx, y, color);
 	}
 
 	private static void drawSquareButton(GuiGraphics graphics, int cx, int cy, boolean hovered, boolean active, boolean selected) {
 		int x = cx - BUTTON_SIZE / 2;
 		int y = cy - BUTTON_SIZE / 2;
-		SakuraStyle.drawButton(graphics, x, y, BUTTON_SIZE, BUTTON_SIZE, hovered || selected, active);
-		if (selected && active) {
-			SakuraStyle.drawGoldSelection(graphics, x, y, BUTTON_SIZE, BUTTON_SIZE);
-		}
-	}
-
-	private static void fillInnerSquare(GuiGraphics graphics, int cx, int cy, int inset, int color) {
-		int x = cx - BUTTON_SIZE / 2 + inset;
-		int y = cy - BUTTON_SIZE / 2 + inset;
-		int size = BUTTON_SIZE - inset * 2;
-		if (size <= 0) {
-			return;
-		}
-		graphics.fill(x, y, x + size, y + size, color);
+		TacticalFrame.drawPlate(graphics, x, y, active, hovered, selected);
 	}
 
 	private static boolean hasSelectedSquads() {

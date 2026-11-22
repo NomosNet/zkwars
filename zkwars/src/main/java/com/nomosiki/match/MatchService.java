@@ -87,10 +87,6 @@ public final class MatchService {
 		}
 		NomosikRace chosen = NomosikRace.normalizeForPlay(race);
 		NomosikRace opponent = chosen == NomosikRace.ORC ? NomosikRace.HUMAN : NomosikRace.ORC;
-		Component missingHq = com.nomosiki.match.schematic.SchematicLibrary.missingHq(player.serverLevel(), chosen, opponent);
-		if (missingHq != null) {
-			return missingHq;
-		}
 		this.cleanupWorld(player.serverLevel(), false);
 		this.session.reset();
 		this.warnedFive = false;

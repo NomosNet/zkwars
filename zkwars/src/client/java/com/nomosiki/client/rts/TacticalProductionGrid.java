@@ -30,7 +30,7 @@ public final class TacticalProductionGrid {
 	public record Cell(String action, ItemStack icon, boolean enabled, List<Component> tooltip) {
 	}
 
-	public record Layout(int left, int top, int width, int height, int cells) {
+	public record Layout(int left, int top, int width, int height, int cells, int contentTop) {
 		public boolean hit(double mouseX, double mouseY) {
 			return mouseX >= this.left && mouseX < this.left + this.width
 				&& mouseY >= this.top && mouseY < this.top + this.height;
@@ -41,7 +41,7 @@ public final class TacticalProductionGrid {
 				return -1;
 			}
 			int col = (int) ((mouseX - this.left - TacticalChrome.GRID_PAD) / TacticalChrome.GRID_CELL);
-			int row = (int) ((mouseY - this.top - TacticalChrome.GRID_PAD) / TacticalChrome.GRID_CELL);
+			int row = (int) ((mouseY - this.contentTop - TacticalChrome.GRID_PAD) / TacticalChrome.GRID_CELL);
 			if (col < 0 || col >= TacticalChrome.GRID_COLS || row < 0) {
 				return -1;
 			}
@@ -49,9 +49,11 @@ public final class TacticalProductionGrid {
 			if (index < 0 || index >= this.cells) {
 				return -1;
 			}
+			int inset = (TacticalChrome.GRID_CELL - TacticalChrome.BUTTON) / 2;
 			int localX = (int) (mouseX - this.left - TacticalChrome.GRID_PAD) % TacticalChrome.GRID_CELL;
-			int localY = (int) (mouseY - this.top - TacticalChrome.GRID_PAD) % TacticalChrome.GRID_CELL;
-			if (localX >= TacticalChrome.GRID_CELL - 2 || localY >= TacticalChrome.GRID_CELL - 2) {
+			int localY = (int) (mouseY - this.contentTop - TacticalChrome.GRID_PAD) % TacticalChrome.GRID_CELL;
+			if (localX < inset || localX >= inset + TacticalChrome.BUTTON
+				|| localY < inset || localY >= inset + TacticalChrome.BUTTON) {
 				return -1;
 			}
 			return index;
@@ -59,14 +61,13 @@ public final class TacticalProductionGrid {
 	}
 
 	public static Layout layout(int screenWidth, int screenHeight, int cells) {
-		int width = TacticalChrome.gridWidth();
-		int height = TacticalChrome.gridHeight(cells);
 		return new Layout(
 			TacticalChrome.gridLeft(screenWidth),
 			TacticalChrome.gridTop(screenHeight, cells),
-			width,
-			height,
-			cells
+			TacticalChrome.gridWidth(),
+			TacticalChrome.gridPanelHeight(cells),
+			cells,
+			TacticalChrome.gridContentTop(screenHeight, cells)
 		);
 	}
 
@@ -121,22 +122,20 @@ public final class TacticalProductionGrid {
 	}
 
 	public static int render(GuiGraphics graphics, Font font, Layout layout, List<Cell> cells, int mouseX, int mouseY) {
-		graphics.fill(layout.left, layout.top, layout.left + layout.width, layout.top + layout.height, 0xCC1A100C);
-		graphics.renderOutline(layout.left, layout.top, layout.width, layout.height, 0xFFD4A574);
+		TacticalFrame.draw(graphics, layout.left, layout.top, layout.width, layout.height);
 		int hovered = layout.hitCell(mouseX, mouseY);
+		int inset = (TacticalChrome.GRID_CELL - TacticalChrome.BUTTON) / 2;
 		for (int i = 0; i < cells.size(); i++) {
 			Cell cell = cells.get(i);
 			int col = i % TacticalChrome.GRID_COLS;
 			int row = i / TacticalChrome.GRID_COLS;
-			int x = layout.left + TacticalChrome.GRID_PAD + col * TacticalChrome.GRID_CELL;
-			int y = layout.top + TacticalChrome.GRID_PAD + row * TacticalChrome.GRID_CELL;
-			int fill = i == hovered ? 0xFF5A3040 : 0xFF2A1608;
-			graphics.fill(x, y, x + 24, y + 24, fill);
-			graphics.renderOutline(x, y, 24, 24, cell.enabled ? 0xFFD4A574 : 0xFF6A5048);
+			int x = layout.left + TacticalChrome.GRID_PAD + col * TacticalChrome.GRID_CELL + inset;
+			int y = layout.contentTop + TacticalChrome.GRID_PAD + row * TacticalChrome.GRID_CELL + inset;
+			TacticalFrame.drawPlate(graphics, x, y, cell.enabled, i == hovered, false);
 			if (!cell.enabled) {
 				graphics.setColor(0.45f, 0.45f, 0.45f, 1.0f);
 			}
-			graphics.renderItem(cell.icon, x + 4, y + 4);
+			graphics.renderItem(cell.icon, x + (TacticalChrome.BUTTON - 16) / 2, y + (TacticalChrome.BUTTON - 16) / 2);
 			graphics.setColor(1.0f, 1.0f, 1.0f, 1.0f);
 		}
 		return hovered;

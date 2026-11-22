@@ -85,6 +85,6 @@ public class NomosikRenderer<T extends NomosikEntity> extends HumanoidMobRendere
 	@Override
 	public ResourceLocation getTextureLocation(T entity) {
 		ResourceManager resources = Minecraft.getInstance().getResourceManager();
-		return NomosikTextures.resolveSkin(resources, entity, this.textureProfile);
+		return NomosikTextures.resolveSkin(resources, entity, NomosikTextures.profileFor(entity, this.textureProfile));
 	}
 }

@@ -22,7 +22,10 @@ public final class NomosikTextures {
 		NOMAD("nomad"),
 		KNIGHT("knight"),
 		ARTILLERIST("artillerist"),
-		CAPTAIN("captain");
+		CAPTAIN("captain"),
+		WORKER("worker"),
+		ANTI_ARMOR("anti_armor"),
+		SUPPORT("support");
 
 		private final String dir;
 
@@ -36,6 +39,19 @@ public final class NomosikTextures {
 	}
 
 	private NomosikTextures() {
+	}
+
+	/**
+	 * Worker, anti-armor and support share the infantry entity. Their scoreboard tag is mirrored to
+	 * {@link NomosikEntity#getMatchSkin()} and selects a folder of its own.
+	 */
+	public static Profile profileFor(NomosikEntity entity, Profile fallback) {
+		return switch (entity.getMatchSkin()) {
+			case NomosikEntity.MATCH_SKIN_WORKER -> Profile.WORKER;
+			case NomosikEntity.MATCH_SKIN_ANTI_ARMOR -> Profile.ANTI_ARMOR;
+			case NomosikEntity.MATCH_SKIN_SUPPORT -> Profile.SUPPORT;
+			default -> fallback;
+		};
 	}
 
 	public static ResourceLocation skin(NomosikRace race, Profile profile) {

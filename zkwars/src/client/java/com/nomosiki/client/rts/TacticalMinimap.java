@@ -5,6 +5,7 @@ import com.nomosiki.match.entity.BuildingHeartEntity;
 import com.nomosiki.match.entity.CaptureBeaconEntity;
 import com.nomosiki.network.squad.payload.s2c.SquadArmyStatePayload;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.world.phys.AABB;
 
@@ -22,8 +23,8 @@ public final class TacticalMinimap {
 		int left = TacticalChrome.mapLeft();
 		int top = TacticalChrome.mapTop(mc.getWindow().getGuiScaledHeight());
 		int size = TacticalChrome.MAP;
-		graphics.fill(left, top, left + size, top + size, 0xCC12100E);
-		graphics.renderOutline(left, top, size, size, 0xFFD4A574);
+		graphics.fill(left, top, left + size, top + size, 0xFF100C08);
+		graphics.renderOutline(left, top, size, size, 0xFF3A2E22);
 		double focusX = TacticalCameraController.cameraX();
 		double focusZ = TacticalCameraController.cameraZ();
 		byte yourSide = MatchClient.last().yourSide();
@@ -47,6 +48,36 @@ public final class TacticalMinimap {
 		int cy = top + size / 2;
 		graphics.fill(cx - 1, cy - 3, cx + 1, cy + 3, 0xFFFFFFFF);
 		graphics.fill(cx - 3, cy - 1, cx + 3, cy + 1, 0xFFFFFFFF);
+		drawCompass(graphics, mc.font, left, top, size);
+	}
+
+	private static void drawCompass(GuiGraphics graphics, Font font, int left, int top, int size) {
+		compassLetter(graphics, font, left, top, size, "N", 0.0, -1.0, TacticalFrame.GOLD_HI);
+		compassLetter(graphics, font, left, top, size, "E", 1.0, 0.0, TacticalFrame.TEXT);
+		compassLetter(graphics, font, left, top, size, "S", 0.0, 1.0, TacticalFrame.TEXT_MUTED);
+		compassLetter(graphics, font, left, top, size, "W", -1.0, 0.0, TacticalFrame.TEXT);
+	}
+
+	private static void compassLetter(
+		GuiGraphics graphics,
+		Font font,
+		int left,
+		int top,
+		int size,
+		String letter,
+		double worldDx,
+		double worldDz,
+		int color
+	) {
+		double yawRad = Math.toRadians(TacticalCameraController.cameraYaw());
+		double sin = Math.sin(yawRad);
+		double cos = Math.cos(yawRad);
+		double alongRight = worldDx * cos + worldDz * sin;
+		double alongForward = worldDx * (-sin) + worldDz * cos;
+		int radius = size / 2 - 7;
+		int px = left + size / 2 + (int) Math.round(alongRight * radius);
+		int py = top + size / 2 - (int) Math.round(alongForward * radius);
+		graphics.drawString(font, letter, px - font.width(letter) / 2, py - 4, color, true);
 	}
 
 	public static boolean click(int screenHeight, double mouseX, double mouseY) {

@@ -109,40 +109,100 @@ public class TacticalHudScreen extends Screen {
 		TacticalResourceBar.render(graphics, this.font, this.width);
 		this.renderHint(graphics);
 		this.renderSquadBanners(graphics, mouseX, mouseY);
+		this.renderConsole(graphics);
 		TacticalMinimap.render(graphics, this.minecraft);
+		this.renderInspector(graphics, mouseX, mouseY);
 		this.renderSquadCards(graphics, mouseX, mouseY);
 		this.renderRoster(graphics, mouseX, mouseY);
 		this.renderGivePicker(graphics, mouseX, mouseY);
 		this.renderCommandBar(graphics, mouseX, mouseY);
 		this.renderSelectionBox(graphics);
 		this.updateGhost(mouseX, mouseY);
+		List<Component> resourceTip = TacticalResourceBar.tooltip(this.width, mouseX, mouseY);
+		if (!resourceTip.isEmpty()) {
+			graphics.renderComponentTooltip(this.font, resourceTip, mouseX, mouseY);
+		}
 		this.renderCursor(graphics, mouseX, mouseY);
 	}
 
-	private void renderHint(GuiGraphics graphics) {
-		int selected = RtsClientState.multiSelectedSquads().size();
-		Component title = Component.translatable("overlay.nomosiki.rts.tactical_active");
-		Component hint;
-		if (MatchClientState.buildPlaceMode()) {
-			hint = Component.translatable("screen.nomosiki.match.build.place_hint");
-		} else if (RtsClientState.bombardDesignate()) {
-			hint = Component.translatable("overlay.nomosiki.rts.bombard_hint", RtsClientState.bombardRadius());
-		} else if (selected == 0) {
-			hint = Component.translatable("overlay.nomosiki.rts.tactical_no_selection");
-		} else {
-			hint = Component.translatable("overlay.nomosiki.rts.hint_tactical_mouse");
+	private void renderConsole(GuiGraphics graphics) {
+		int x = TacticalChrome.consoleLeft();
+		int y = TacticalChrome.consoleTop(this.height);
+		int w = TacticalChrome.leftConsoleWidth(this.width);
+		int h = TacticalChrome.consoleHeight();
+		TacticalFrame.draw(graphics, x, y, w, h);
+		int top = y + 10;
+		int bottom = y + h - 10;
+		if (bottom <= top) {
+			return;
 		}
-		int y = TacticalChrome.matchRunning() ? TacticalChrome.TOP_H + 4 : 8;
+		int mapSplit = TacticalChrome.mapLeft() + TacticalChrome.MAP + TacticalChrome.GAP / 2;
+		graphics.fill(mapSplit, top, mapSplit + 1, bottom, TacticalFrame.GOLD);
+		int cardSplit = TacticalChrome.cardLeft(this.width) - TacticalChrome.GAP / 2;
+		if (cardSplit > mapSplit + 8 && cardSplit < x + w) {
+			graphics.fill(cardSplit, top, cardSplit + 1, bottom, TacticalFrame.GOLD);
+		}
+	}
+
+	private void renderInspector(GuiGraphics graphics, int mouseX, int mouseY) {
+		TacticalInspector.render(
+			graphics,
+			this.font,
+			this.minecraft,
+			this.width,
+			this.height,
+			this.shownRows(),
+			this.activeSquadId(),
+			mouseX,
+			mouseY
+		);
+	}
+
+	private void renderHint(GuiGraphics graphics) {
+		int y = TacticalChrome.hintY();
 		if (!TacticalChrome.matchRunning()) {
-			SakuraStyle.drawCentered(graphics, this.font, title, this.width / 2, y, SakuraStyle.TITLE);
+			SakuraStyle.drawCentered(
+				graphics,
+				this.font,
+				Component.translatable("overlay.nomosiki.rts.tactical_active"),
+				this.width / 2,
+				y,
+				TacticalFrame.TEXT
+			);
 			y += 12;
 		}
-		boolean special = MatchClientState.buildPlaceMode()
-			|| RtsClientState.bombardDesignate()
-			|| selected == 0;
-		if (special || !TacticalChrome.matchRunning()) {
-			SakuraStyle.drawCentered(graphics, this.font, hint, this.width / 2, y, SakuraStyle.INK_MUTED);
+		Component special = this.specialHint();
+		if (special != null) {
+			SakuraStyle.drawCentered(graphics, this.font, special, this.width / 2, y, TacticalFrame.TEXT);
+			return;
 		}
+		if (!TacticalInspector.hasSubject(this.minecraft, this.shownRows(), this.activeSquadId())) {
+			SakuraStyle.drawCentered(
+				graphics,
+				this.font,
+				Component.translatable("overlay.nomosiki.rts.hint_tactical_mouse"),
+				this.width / 2,
+				y,
+				TacticalFrame.TEXT_MUTED
+			);
+		}
+	}
+
+	@Nullable
+	private Component specialHint() {
+		if (MatchClientState.buildPlaceMode()) {
+			return Component.translatable("screen.nomosiki.match.build.place_hint");
+		}
+		if (RtsClientState.bombardDesignate()) {
+			return Component.translatable("overlay.nomosiki.rts.bombard_hint", RtsClientState.bombardRadius());
+		}
+		return null;
+	}
+
+	private java.util.Optional<UUID> activeSquadId() {
+		return ClanArmyClientState.watching()
+			? java.util.Optional.empty()
+			: SquadClientState.activeSquadId();
 	}
 
 	private void renderSquadBanners(GuiGraphics graphics, int mouseX, int mouseY) {
@@ -198,7 +258,7 @@ public class TacticalHudScreen extends Screen {
 		}
 		boolean badge = ClanArmyClientState.watching() ? ClanArmyClientState.admin() : ClanArmyClientState.canTransfer();
 		int hovered = SquadCardRenderer.renderStrip(
-			graphics, this.font, Minecraft.getInstance(), layout, rows, mouseX, mouseY, active, badge);
+			graphics, this.font, Minecraft.getInstance(), layout, rows, mouseX, mouseY, active, badge, SquadCardRenderer.Style.IRON);
 		if (hovered >= 0) {
 			graphics.renderComponentTooltip(this.font, SquadCardRenderer.cardTooltip(rows.get(hovered)), mouseX, mouseY);
 		}
@@ -263,10 +323,7 @@ public class TacticalHudScreen extends Screen {
 	}
 
 	private SquadCardRenderer.StripLayout cardLayout() {
-		java.util.Optional<UUID> active = ClanArmyClientState.watching()
-			? java.util.Optional.empty()
-			: SquadClientState.activeSquadId();
-		return this.cardLayout(this.shownRows(), active);
+		return this.cardLayout(this.shownRows(), this.activeSquadId());
 	}
 
 	private SquadCardRenderer.StripLayout cardLayout(
@@ -274,7 +331,7 @@ public class TacticalHudScreen extends Screen {
 		java.util.Optional<UUID> preferredPrimaryId
 	) {
 		return SquadCardRenderer.layoutStrip(
-			TacticalChrome.cardLeft(),
+			TacticalChrome.cardLeft(this.width),
 			TacticalChrome.cardTop(this.height),
 			TacticalChrome.cardWidth(this.width),
 			rows,
@@ -328,6 +385,9 @@ public class TacticalHudScreen extends Screen {
 			}
 		}
 		if (button == 1 && RtsClientState.hudVisible() && SquadCardRenderer.hitStrip(layout, mouseX, mouseY)) {
+			return true;
+		}
+		if (TacticalChrome.hitLeftConsole(this.width, this.height, mouseX, mouseY)) {
 			return true;
 		}
 		this.pressButton = button;
@@ -460,6 +520,9 @@ public class TacticalHudScreen extends Screen {
 		if (!ClanArmyClientState.showsRoster()) {
 			return;
 		}
+		int top = TacticalChrome.rosterTop(this.height);
+		int left = TacticalChrome.cardLeft(this.width);
+		TacticalFrame.draw(graphics, left, top, TacticalChrome.cardWidth(this.width), ClanArmyClientState.ROSTER_H);
 		for (NameButton button : this.rosterButtons()) {
 			ClanArmyRosterPayload.Member member = ClanArmyClientState.members().get(button.index);
 			boolean selected = ClanArmyClientState.watchedId().map(id -> id.equals(member.id())).orElse(false);
@@ -468,10 +531,12 @@ public class TacticalHudScreen extends Screen {
 				selected = true;
 			}
 			boolean hovered = button.hit(mouseX, mouseY);
-			int fill = selected ? 0xFF8B1E3F : hovered ? 0xFF5A3040 : 0xCC2A1608;
-			graphics.fill(button.x, button.y, button.x + button.w, button.y + button.h, fill);
-			int color = member.online() ? 0xFFFFF3E4 : 0xFFAA9080;
-			graphics.drawString(this.font, this.rosterLabel(member), button.x + 3, button.y + 3, color, false);
+			if (selected || hovered) {
+				int fill = selected ? 0xFF6E5434 : 0xFF3A2C1E;
+				graphics.fill(button.x, button.y, button.x + button.w, button.y + button.h, fill);
+			}
+			int color = member.online() ? TacticalFrame.TEXT : TacticalFrame.TEXT_MUTED;
+			graphics.drawString(this.font, this.rosterLabel(member), button.x + 3, button.y + 2, color, false);
 		}
 	}
 
@@ -480,25 +545,25 @@ public class TacticalHudScreen extends Screen {
 			return;
 		}
 		List<ClanArmyRosterPayload.Member> targets = this.giveTargets();
-		int rowH = 12;
-		int rows = Math.max(1, targets.size());
-		int panelW = 140;
-		int panelH = rows * rowH + 4;
-		int x = TacticalChrome.cardLeft();
-		int y = Math.max(28, TacticalCommandBar.layout(this.width, this.height).top() - panelH - 4);
-		graphics.fill(x, y, x + panelW, y + panelH, 0xEE2A1608);
-		graphics.renderOutline(x, y, panelW, panelH, 0xFFC47A1A);
+		GivePanel panel = this.givePanel(targets.size());
+		TacticalFrame.draw(graphics, panel.x, panel.y, panel.w, panel.h);
 		if (targets.isEmpty()) {
-			graphics.drawString(this.font, Component.translatable("overlay.nomosiki.rts.transfer_empty"), x + 4, y + 4, 0xFFFFE0C0, false);
+			graphics.drawString(
+				this.font,
+				Component.translatable("overlay.nomosiki.rts.transfer_empty"),
+				panel.x + 6,
+				panel.y + 6,
+				TacticalFrame.TEXT
+			);
 			return;
 		}
 		for (int i = 0; i < targets.size(); i++) {
-			int rowY = y + 2 + i * rowH;
-			boolean hovered = mouseX >= x && mouseX < x + panelW && mouseY >= rowY && mouseY < rowY + rowH;
+			int rowY = panel.y + 5 + i * panel.rowH;
+			boolean hovered = mouseX >= panel.x && mouseX < panel.x + panel.w && mouseY >= rowY && mouseY < rowY + panel.rowH;
 			if (hovered) {
-				graphics.fill(x + 1, rowY, x + panelW - 1, rowY + rowH, 0x66FFC14D);
+				graphics.fill(panel.x + 4, rowY, panel.x + panel.w - 4, rowY + panel.rowH, 0x66C4A574);
 			}
-			graphics.drawString(this.font, targets.get(i).name(), x + 4, rowY + 2, 0xFFFFF3E4, false);
+			graphics.drawString(this.font, targets.get(i).name(), panel.x + 6, rowY + 2, TacticalFrame.TEXT, false);
 		}
 	}
 
@@ -507,13 +572,8 @@ public class TacticalHudScreen extends Screen {
 			return false;
 		}
 		List<ClanArmyRosterPayload.Member> targets = this.giveTargets();
-		int rowH = 12;
-		int rows = Math.max(1, targets.size());
-		int panelW = 140;
-		int panelH = rows * rowH + 4;
-		int x = TacticalChrome.cardLeft();
-		int y = Math.max(28, TacticalCommandBar.layout(this.width, this.height).top() - panelH - 4);
-		if (mouseX < x || mouseX >= x + panelW || mouseY < y || mouseY >= y + panelH) {
+		GivePanel panel = this.givePanel(targets.size());
+		if (mouseX < panel.x || mouseX >= panel.x + panel.w || mouseY < panel.y || mouseY >= panel.y + panel.h) {
 			this.pendingGiveSquad = null;
 			return true;
 		}
@@ -521,7 +581,7 @@ public class TacticalHudScreen extends Screen {
 			this.pendingGiveSquad = null;
 			return true;
 		}
-		int row = (int) ((mouseY - y - 2) / rowH);
+		int row = (int) ((mouseY - panel.y - 5) / panel.rowH);
 		if (row >= 0 && row < targets.size()) {
 			SquadCommandClient.giveSquad(this.pendingGiveSquad, targets.get(row).id());
 		}
@@ -529,12 +589,21 @@ public class TacticalHudScreen extends Screen {
 		return true;
 	}
 
+	private GivePanel givePanel(int targetCount) {
+		int rowH = 12;
+		int rows = Math.max(1, targetCount);
+		int panelH = rows * rowH + 10;
+		int x = TacticalChrome.cardLeft(this.width);
+		int y = Math.max(TacticalChrome.hintY() + 14, TacticalCommandBar.layout(this.width, this.height).top() - panelH - 4);
+		return new GivePanel(x, y, 148, panelH, rowH);
+	}
+
 	private boolean clickRoster(double mouseX, double mouseY) {
 		if (!ClanArmyClientState.showsRoster() || this.minecraft == null || this.minecraft.player == null) {
 			return false;
 		}
-		int top = TacticalChrome.cardTop(this.height) - ClanArmyClientState.ROSTER_H;
-		int left = TacticalChrome.cardLeft();
+		int top = TacticalChrome.rosterTop(this.height);
+		int left = TacticalChrome.cardLeft(this.width);
 		int right = left + TacticalChrome.cardWidth(this.width);
 		if (mouseY < top || mouseY >= top + ClanArmyClientState.ROSTER_H || mouseX < left || mouseX >= right) {
 			return false;
@@ -593,9 +662,9 @@ public class TacticalHudScreen extends Screen {
 		if (members.isEmpty()) {
 			return buttons;
 		}
-		int top = TacticalChrome.cardTop(this.height) - ClanArmyClientState.ROSTER_H;
+		int top = TacticalChrome.rosterTop(this.height);
 		boolean overflow = this.rosterOverflow();
-		int left = TacticalChrome.cardLeft();
+		int left = TacticalChrome.cardLeft(this.width);
 		int x = left + (overflow ? 14 : 0);
 		int limit = left + TacticalChrome.cardWidth(this.width) - (overflow ? 14 : 0);
 		int start = Mth.clamp(this.rosterScroll, 0, Math.max(0, members.size() - 1));
@@ -605,10 +674,13 @@ public class TacticalHudScreen extends Screen {
 			if (x + w > limit) {
 				break;
 			}
-			buttons.add(new NameButton(i, x, top, w, ClanArmyClientState.ROSTER_H - 1));
+			buttons.add(new NameButton(i, x, top + 2, w, ClanArmyClientState.ROSTER_H - 4));
 			x += w + 2;
 		}
 		return buttons;
+	}
+
+	private record GivePanel(int x, int y, int w, int h, int rowH) {
 	}
 
 	private record NameButton(int index, int x, int y, int w, int h) {
@@ -873,7 +945,8 @@ public class TacticalHudScreen extends Screen {
 	}
 
 	private boolean chromeBlocksTooltip(int mouseX, int mouseY) {
-		if (TacticalChrome.hitMap(this.height, mouseX, mouseY) || TacticalChrome.hitTop(this.width, mouseX, mouseY)) {
+		if (TacticalChrome.hitLeftConsole(this.width, this.height, mouseX, mouseY)
+			|| TacticalChrome.hitTop(this.width, mouseX, mouseY)) {
 			return true;
 		}
 		return this.commandGridHit(mouseX, mouseY);
@@ -966,12 +1039,12 @@ public class TacticalHudScreen extends Screen {
 		for (int[] p : outline) {
 			int x = mouseX + p[0] * s;
 			int y = mouseY + p[1] * s;
-			graphics.fill(x, y, x + s, y + s, SakuraStyle.FRAME_INK);
+			graphics.fill(x, y, x + s, y + s, TacticalFrame.GOLD);
 		}
 		for (int[] p : fill) {
 			int x = mouseX + p[0] * s;
 			int y = mouseY + p[1] * s;
-			graphics.fill(x, y, x + s, y + s, SakuraStyle.FRAME_GOLD_HI);
+			graphics.fill(x, y, x + s, y + s, TacticalFrame.GOLD_HI);
 		}
 		graphics.pose().popPose();
 	}

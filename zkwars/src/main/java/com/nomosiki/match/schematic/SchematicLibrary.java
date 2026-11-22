@@ -94,21 +94,6 @@ public final class SchematicLibrary {
 		return loaded;
 	}
 
-	@Nullable
-	public static Component missingHq(ServerLevel level, NomosikRace race0, NomosikRace race1) {
-		Result first = get(level, race0, "hq");
-		if (!first.ok()) {
-			return first.message();
-		}
-		if (race1 != race0) {
-			Result second = get(level, race1, "hq");
-			if (!second.ok()) {
-				return second.message();
-			}
-		}
-		return null;
-	}
-
 	private static Result read(ServerLevel level, Path path, String fileName) {
 		try (InputStream input = Files.newInputStream(path)) {
 			CompoundTag root = NbtIo.readCompressed(input, NbtAccounter.unlimitedHeap());

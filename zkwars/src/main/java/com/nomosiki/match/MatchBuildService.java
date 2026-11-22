@@ -4,7 +4,6 @@ import com.nomosiki.entity.NomosikEntity;
 import com.nomosiki.entity.NomosikRace;
 import com.nomosiki.match.entity.BuildingHeartEntity;
 import com.nomosiki.match.entity.CaptureBeaconEntity;
-import com.nomosiki.match.schematic.LitematicaSchematic;
 import com.nomosiki.match.schematic.SchematicLibrary;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -39,15 +38,15 @@ public final class MatchBuildService {
 		}
 		ServerLevel level = player.serverLevel();
 		SchematicLibrary.Result schematic = SchematicLibrary.get(level, race, kind.id());
-		if (!schematic.ok() || schematic.schematic() == null) {
-			return schematic.message();
-		}
+		int sizeX = footprintX(schematic);
+		int sizeY = footprintY(schematic);
+		int sizeZ = footprintZ(schematic);
 		int cost = kind.cost(race);
 		if (session.getAuthority(side) < cost) {
 			return Component.translatable("message.nomosiki.match.need_authority", cost);
 		}
 		Vec3Site surface = surfaceAt(level, site);
-		if (!isSiteValid(level, session, surface.pos, schematic.schematic())) {
+		if (!isSiteValid(level, session, surface.pos, sizeX, sizeY, sizeZ)) {
 			return Component.translatable("message.nomosiki.match.build_bad_site");
 		}
 		if (kind == MatchBuildingCatalog.Kind.OUTPOST) {
@@ -154,28 +153,54 @@ public final class MatchBuildService {
 		return sideHasBuilding(level, session, side, required);
 	}
 
-	private static boolean isSiteValid(ServerLevel level, MatchSession session, BlockPos site, LitematicaSchematic schematic) {
+	/** Placeholder shell used when the race has no .litematic for this building. */
+	private static final int FALLBACK_SIZE_X = 5;
+	private static final int FALLBACK_SIZE_Y = 4;
+	private static final int FALLBACK_SIZE_Z = 5;
+
+	private static int footprintX(SchematicLibrary.Result loaded) {
+		return loaded.ok() && loaded.schematic() != null ? loaded.schematic().sizeX() : FALLBACK_SIZE_X;
+	}
+
+	private static int footprintY(SchematicLibrary.Result loaded) {
+		return loaded.ok() && loaded.schematic() != null ? loaded.schematic().sizeY() : FALLBACK_SIZE_Y;
+	}
+
+	private static int footprintZ(SchematicLibrary.Result loaded) {
+		return loaded.ok() && loaded.schematic() != null ? loaded.schematic().sizeZ() : FALLBACK_SIZE_Z;
+	}
+
+	private static boolean isSiteValid(ServerLevel level, MatchSession session, BlockPos site, int sizeX, int sizeY, int sizeZ) {
 		for (UUID id : session.trackedEntities) {
 			Entity entity = level.getEntity(id);
 			if (entity instanceof BuildingHeartEntity heart
 				&& heart.isAlive()
-				&& heart.overlaps(site, schematic.sizeX(), schematic.sizeY(), schematic.sizeZ())) {
+				&& heart.overlaps(site, sizeX, sizeY, sizeZ)) {
 				return false;
 			}
 		}
 		for (MatchBuildOrder order : session.buildOrders) {
 			SchematicLibrary.Result other = SchematicLibrary.get(level, session.raceOfSide(order.side), order.kind.id());
-			if (other.ok() && other.schematic() != null && boxesOverlap(site, schematic, order.site, other.schematic())) {
+			if (boxesOverlap(site, sizeX, sizeY, sizeZ, order.site, footprintX(other), footprintY(other), footprintZ(other))) {
 				return false;
 			}
 		}
 		return true;
 	}
 
-	private static boolean boxesOverlap(BlockPos a, LitematicaSchematic left, BlockPos b, LitematicaSchematic right) {
-		return axisOverlap(a.getX(), left.sizeX(), b.getX(), right.sizeX())
-			&& axisOverlap(a.getY(), left.sizeY(), b.getY(), right.sizeY())
-			&& axisOverlap(a.getZ(), left.sizeZ(), b.getZ(), right.sizeZ());
+	private static boolean boxesOverlap(
+		BlockPos a,
+		int sizeAX,
+		int sizeAY,
+		int sizeAZ,
+		BlockPos b,
+		int sizeBX,
+		int sizeBY,
+		int sizeBZ
+	) {
+		return axisOverlap(a.getX(), sizeAX, b.getX(), sizeBX)
+			&& axisOverlap(a.getY(), sizeAY, b.getY(), sizeBY)
+			&& axisOverlap(a.getZ(), sizeAZ, b.getZ(), sizeBZ);
 	}
 
 	private static boolean axisOverlap(int originA, int sizeA, int originB, int sizeB) {

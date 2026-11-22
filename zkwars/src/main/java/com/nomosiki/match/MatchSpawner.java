@@ -204,7 +204,7 @@ public final class MatchSpawner {
 		worker.setCustomName(net.minecraft.network.chat.Component.translatable("nomosiki.match.role.worker"));
 		session.workerIds.add(worker.getUUID());
 		session.track(worker.getUUID());
-		worker.addTag("zkwars_match_worker");
+		worker.addTag(NomosikEntity.TAG_MATCH_WORKER);
 
 		if (playerCommander != null && playerCommander.getUUID().equals(owner)) {
 			assignToWorkersSquad(playerCommander, worker);
@@ -292,6 +292,7 @@ public final class MatchSpawner {
 			entity.setShouldFollowOwner(false);
 			entity.setNomosikRace(race);
 			entity.setCombatMode(NomosikCombatMode.NEUTRAL);
+			tagMatchRole(entity, matchRole);
 			String addErr = mgr.tryAddOrTransferMember(player, squadId, entity);
 			if (!addErr.isEmpty()) {
 				entity.discard();
@@ -339,10 +340,10 @@ public final class MatchSpawner {
 			entity.setCombatMode(NomosikCombatMode.AGGRESSIVE);
 			entity.joinSquadServer(squadId);
 			if (antiArmor) {
-				entity.addTag("zkwars_match_anti_armor");
+				entity.addTag(NomosikEntity.TAG_MATCH_ANTI_ARMOR);
 			}
 			if (support) {
-				entity.addTag("zkwars_match_support");
+				entity.addTag(NomosikEntity.TAG_MATCH_SUPPORT);
 			}
 			if (type == SquadType.CAPTAIN) {
 				entity.addTag("zkwars_match_elite");
@@ -371,7 +372,6 @@ public final class MatchSpawner {
 		} else if (player != null && side == 0 && owner != null && owner.equals(player.getUUID())) {
 			SquadType type = role.squadType() == null ? SquadType.INFANTRY : role.squadType();
 			spawned = spawnPlayerSquad(player, session, race, type, size, at, "Match " + role.id(), role.id());
-			tagRole(level, session, role);
 		} else {
 			SquadType type = role.squadType() == null ? SquadType.INFANTRY : role.squadType();
 			spawned = spawnOwnedSquad(
@@ -436,15 +436,15 @@ public final class MatchSpawner {
 			if (role == MatchRecruitment.Role.WORKER) {
 				entity.setCombatMode(NomosikCombatMode.PASSIVE);
 				entity.setCustomName(net.minecraft.network.chat.Component.translatable("nomosiki.match.role.worker"));
-				entity.addTag("zkwars_match_worker");
+				entity.addTag(NomosikEntity.TAG_MATCH_WORKER);
 				session.workerIds.add(entity.getUUID());
 			} else {
 				entity.setCombatMode(NomosikCombatMode.NEUTRAL);
 				if (role == MatchRecruitment.Role.ANTI_ARMOR) {
-					entity.addTag("zkwars_match_anti_armor");
+					entity.addTag(NomosikEntity.TAG_MATCH_ANTI_ARMOR);
 				}
 				if (role == MatchRecruitment.Role.SUPPORT) {
-					entity.addTag("zkwars_match_support");
+					entity.addTag(NomosikEntity.TAG_MATCH_SUPPORT);
 				}
 				if (role == MatchRecruitment.Role.ELITE) {
 					entity.addTag("zkwars_match_elite");
@@ -464,20 +464,14 @@ public final class MatchSpawner {
 		return spawned;
 	}
 
-	private static void tagRole(ServerLevel level, MatchSession session, MatchRecruitment.Role role) {
-		if (role != MatchRecruitment.Role.ANTI_ARMOR && role != MatchRecruitment.Role.SUPPORT) {
-			return;
-		}
-		for (UUID id : session.trackedEntities) {
-			if (!(level.getEntity(id) instanceof NomosikEntity nomosik)) {
-				continue;
-			}
-			if (role == MatchRecruitment.Role.ANTI_ARMOR) {
-				nomosik.addTag("zkwars_match_anti_armor");
-			}
-			if (role == MatchRecruitment.Role.SUPPORT) {
-				nomosik.addTag("zkwars_match_support");
-			}
+	private static void tagMatchRole(NomosikEntity entity, @Nullable String matchRole) {
+		MatchRecruitment.Role role = MatchRecruitment.Role.fromId(matchRole);
+		if (role == MatchRecruitment.Role.WORKER) {
+			entity.addTag(NomosikEntity.TAG_MATCH_WORKER);
+		} else if (role == MatchRecruitment.Role.ANTI_ARMOR) {
+			entity.addTag(NomosikEntity.TAG_MATCH_ANTI_ARMOR);
+		} else if (role == MatchRecruitment.Role.SUPPORT) {
+			entity.addTag(NomosikEntity.TAG_MATCH_SUPPORT);
 		}
 	}
 

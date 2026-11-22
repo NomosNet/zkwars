@@ -61,5 +61,25 @@ final class NomosikAppearanceLogic {
 
 	static void tickServer(NomosikEntity entity) {
 		rollHumanSkinIfNeeded(entity);
+		syncMatchSkinFromTags(entity);
+	}
+
+	/** Scoreboard tags stay server-only. Copy the match role onto synced entity data for the renderer. */
+	static void syncMatchSkinFromTags(NomosikEntity entity) {
+		byte skin = NomosikEntity.MATCH_SKIN_NONE;
+		if (entity.getTags().contains(NomosikEntity.TAG_MATCH_WORKER)) {
+			skin = NomosikEntity.MATCH_SKIN_WORKER;
+		} else if (entity.getTags().contains(NomosikEntity.TAG_MATCH_ANTI_ARMOR)) {
+			skin = NomosikEntity.MATCH_SKIN_ANTI_ARMOR;
+		} else if (entity.getTags().contains(NomosikEntity.TAG_MATCH_SUPPORT)) {
+			skin = NomosikEntity.MATCH_SKIN_SUPPORT;
+		}
+		if (entity.getEntityData().get(NomosikEntity.DATA_MATCH_SKIN) != skin) {
+			entity.getEntityData().set(NomosikEntity.DATA_MATCH_SKIN, skin);
+		}
+	}
+
+	static byte getMatchSkin(NomosikEntity entity) {
+		return entity.getEntityData().get(NomosikEntity.DATA_MATCH_SKIN);
 	}
 }

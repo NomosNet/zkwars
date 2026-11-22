@@ -171,6 +171,7 @@ final class NomosikEntityNbt {
 			NomosikiHorseMount.ensureMountMatchesRole(entity, serverLevel);
 		}
 		NomosikAppearanceLogic.rollHumanSkinIfNeeded(entity);
+		NomosikAppearanceLogic.syncMatchSkinFromTags(entity);
 	}
 
 	private static void migrateLegacyArtilleryAmmo(NomosikEntity entity, CompoundTag tag) {

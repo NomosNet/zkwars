@@ -85,6 +85,14 @@ public class NomosikEntity extends PathfinderMob implements ExtendedScreenHandle
 	public static final String NBT_RACE = "NomosikRace";
 	public static final String NBT_HUMAN_SKIN = "NomosikHumanSkin";
 	public static final String NBT_FACTION_COLOR = "NomosikFactionColor";
+	/** Scoreboard tags that pick a skin distinct from the entity type. Vanilla does not sync tags to the client. */
+	public static final String TAG_MATCH_WORKER = "zkwars_match_worker";
+	public static final String TAG_MATCH_ANTI_ARMOR = "zkwars_match_anti_armor";
+	public static final String TAG_MATCH_SUPPORT = "zkwars_match_support";
+	public static final byte MATCH_SKIN_NONE = 0;
+	public static final byte MATCH_SKIN_WORKER = 1;
+	public static final byte MATCH_SKIN_ANTI_ARMOR = 2;
+	public static final byte MATCH_SKIN_SUPPORT = 3;
 	public static final int HUMAN_SKIN_VARIANT_COUNT = 1;
 	public static final double SQUAD_FORMATION_SLOT_TOL_SQR = 6.25;
 	public static final double DEFAULT_MOVEMENT_SPEED = 0.28;
@@ -125,6 +133,9 @@ public class NomosikEntity extends PathfinderMob implements ExtendedScreenHandle
 		SynchedEntityData.defineId(NomosikEntity.class, EntityDataSerializers.BOOLEAN);
 	static final EntityDataAccessor<String> DATA_FACTION_COLOR_ID =
 		SynchedEntityData.defineId(NomosikEntity.class, EntityDataSerializers.STRING);
+	/** Mirrored from {@link #TAG_MATCH_WORKER} and the other match role tags so the client can pick a skin. */
+	static final EntityDataAccessor<Byte> DATA_MATCH_SKIN =
+		SynchedEntityData.defineId(NomosikEntity.class, EntityDataSerializers.BYTE);
 
 	final SimpleContainer equipmentInventory = new SimpleContainer(SLOT_COUNT);
 	boolean syncingVanillaEquipment;
@@ -190,6 +201,15 @@ public class NomosikEntity extends PathfinderMob implements ExtendedScreenHandle
 		NomosikEquipmentLogic.registerEquipmentListener(this);
 	}
 
+	@Override
+	public boolean addTag(String tag) {
+		boolean added = super.addTag(tag);
+		if (!this.level().isClientSide()) {
+			NomosikAppearanceLogic.syncMatchSkinFromTags(this);
+		}
+		return added;
+	}
+
 	public static AttributeSupplier.Builder createAttributes() {
 		return PathfinderMob.createMobAttributes()
 			.add(Attributes.MAX_HEALTH, 40.0)
@@ -218,6 +238,7 @@ public class NomosikEntity extends PathfinderMob implements ExtendedScreenHandle
 		builder.define(DATA_ATTACK_SWING_SEQ, (byte) 0);
 		builder.define(DATA_SHIELD_STANCE, false);
 		builder.define(DATA_FACTION_COLOR_ID, "");
+		builder.define(DATA_MATCH_SKIN, MATCH_SKIN_NONE);
 	}
 
 	@Override
@@ -433,6 +454,7 @@ public class NomosikEntity extends PathfinderMob implements ExtendedScreenHandle
 
 	public NomosikRace getNomosikRace() { return NomosikAppearanceLogic.getNomosikRace(this); }
 	public int getHumanSkinVariant() { return NomosikAppearanceLogic.getHumanSkinVariant(this); }
+	public byte getMatchSkin() { return NomosikAppearanceLogic.getMatchSkin(this); }
 	public void setHumanSkinVariant(int index) { NomosikAppearanceLogic.setHumanSkinVariant(this, index); }
 	public void configureGuiPreview(NomosikRace race, int humanSkinVariant) { NomosikAppearanceLogic.configureGuiPreview(this, race, humanSkinVariant, null); }
 	public void configureGuiPreview(NomosikRace race, int humanSkinVariant, @Nullable FactionColor factionColor) {

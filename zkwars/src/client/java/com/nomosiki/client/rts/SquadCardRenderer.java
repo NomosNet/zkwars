@@ -42,6 +42,11 @@ public final class SquadCardRenderer {
 	private static final int BAR_PAD = 2;
 	private static final int PORTRAIT_SCALE_MIN = 14;
 	private static final int PORTRAIT_SCALE_MAX = 30;
+	public enum Style {
+		SAKURA,
+		IRON
+	}
+
 	private static final int CARD_PAPER = 0xAAF4D6E0;
 	private static final int CARD_PAPER_DEAD = 0x88C8B4BA;
 	private static final int SELECTED_FILL = 0x66FF8FB5;
@@ -191,9 +196,24 @@ public final class SquadCardRenderer {
 		java.util.Optional<UUID> activeId,
 		boolean showTransferBadge
 	) {
+		return renderStrip(graphics, font, mc, layout, rows, mouseX, mouseY, activeId, showTransferBadge, Style.SAKURA);
+	}
+
+	public static int renderStrip(
+		GuiGraphics graphics,
+		Font font,
+		Minecraft mc,
+		StripLayout layout,
+		List<SquadArmyStatePayload.SquadRow> rows,
+		int mouseX,
+		int mouseY,
+		java.util.Optional<UUID> activeId,
+		boolean showTransferBadge,
+		Style style
+	) {
 		if (layout.overflow()) {
-			drawChevron(graphics, layout.leftChevronX(), layout.top(), true, mouseX, mouseY, layout.scroll() > 0);
-			drawChevron(graphics, layout.rightChevronX(), layout.top(), false, mouseX, mouseY, layout.scroll() < layout.maxScroll());
+			drawChevron(graphics, layout.leftChevronX(), layout.top(), true, mouseX, mouseY, layout.scroll() > 0, style);
+			drawChevron(graphics, layout.rightChevronX(), layout.top(), false, mouseX, mouseY, layout.scroll() < layout.maxScroll(), style);
 		}
 		Map<UUID, NomosikEntity> portraits = collectPortraits(mc);
 		int hoveredIndex = -1;
@@ -218,7 +238,8 @@ public final class SquadCardRenderer {
 				hovered,
 				mouseX,
 				mouseY,
-				showTransferBadge
+				showTransferBadge,
+				style
 			);
 		}
 		List<Integer> headIndices = headRowIndices(layout, rows.size());
@@ -232,7 +253,7 @@ public final class SquadCardRenderer {
 				hoveredIndex = rowIndex;
 			}
 			boolean selected = RtsClientState.isSelected(row.squadId());
-			drawHead(graphics, row, portraits.get(row.squadId()), x, y, selected, hovered, mouseX, mouseY);
+			drawHead(graphics, row, portraits.get(row.squadId()), x, y, selected, hovered, mouseX, mouseY, style);
 		}
 		return hoveredIndex;
 	}
@@ -250,58 +271,70 @@ public final class SquadCardRenderer {
 		boolean hovered,
 		int mouseX,
 		int mouseY,
-		boolean showTransferBadge
+		boolean showTransferBadge,
+		Style style
 	) {
+		boolean iron = style == Style.IRON;
 		boolean dead = row.alive() <= 0;
-		int bg = dead ? CARD_PAPER_DEAD : CARD_PAPER;
-		graphics.fill(x, y, x + cardW, y + CARD_H, bg);
-		if (selected) {
-			graphics.fill(x, y, x + cardW, y + CARD_H, SELECTED_FILL);
-		}
-		if (hovered && !active) {
-			graphics.fill(x, y, x + cardW, y + CARD_H, 0x33FFFFFF);
-		}
-		int gold = frameGold(active, selected, dead);
-		int hi = frameHi(active, selected, dead);
-		SakuraStyle.drawWaFrame(graphics, x, y, cardW, CARD_H, dead ? 0xFF4A3840 : SakuraStyle.FRAME_INK, gold, hi);
-		if (active) {
-			SakuraStyle.drawWaFrame(graphics, x + 1, y + 1, cardW - 2, CARD_H - 2, SakuraStyle.FRAME_GOLD, SakuraStyle.FRAME_GOLD_HI, SakuraStyle.FRAME_GOLD_HI);
-		}
-
-		Component name = squadName(row);
-		String clipped = font.plainSubstrByWidth(name.getString(), cardW - 4);
-		int nameW = font.width(clipped);
-		int nameColor = dead ? SakuraStyle.INK_DISABLED : SakuraStyle.INK;
-		graphics.drawString(font, clipped, x + (cardW - nameW) / 2, y + 3, nameColor, false);
-
-		int portraitX1 = x + 3;
-		int portraitY1 = y + NAME_H + 1;
-		int portraitX2 = x + cardW - 3;
-		int portraitY2 = y + CARD_H - BAR_PAD - BAR_H - 3;
-		if (member != null && member.isAlive() && !dead) {
-			int scale = Mth.clamp((portraitY2 - portraitY1) / 2, PORTRAIT_SCALE_MIN, PORTRAIT_SCALE_MAX);
-			graphics.enableScissor(portraitX1, portraitY1, portraitX2, portraitY2);
-			try {
-				InventoryScreen.renderEntityInInventoryFollowsMouse(
-					graphics, portraitX1, portraitY1, portraitX2, portraitY2, scale, 0.0625F, (float) mouseX, (float) mouseY, member);
-			} finally {
-				graphics.disableScissor();
+		if (iron) {
+			TacticalFrame.draw(graphics, x, y, cardW, CARD_H);
+			if (selected) {
+				graphics.fill(x + 4, y + 4, x + cardW - 4, y + CARD_H - 4, 0x55C4A574);
+			} else if (hovered && !active) {
+				graphics.fill(x + 4, y + 4, x + cardW - 4, y + CARD_H - 4, 0x33FFE1A8);
+			}
+			if (active || selected) {
+				graphics.renderOutline(x, y, cardW, CARD_H, TacticalFrame.GOLD_HI);
 			}
 		} else {
-			drawFallbackIcon(graphics, row, portraitX1, portraitY1, portraitX2 - portraitX1, portraitY2 - portraitY1, dead);
+			int bg = dead ? CARD_PAPER_DEAD : CARD_PAPER;
+			graphics.fill(x, y, x + cardW, y + CARD_H, bg);
+			if (selected) {
+				graphics.fill(x, y, x + cardW, y + CARD_H, SELECTED_FILL);
+			}
+			if (hovered && !active) {
+				graphics.fill(x, y, x + cardW, y + CARD_H, 0x33FFFFFF);
+			}
+			int gold = frameGold(active, selected, dead);
+			int hi = frameHi(active, selected, dead);
+			SakuraStyle.drawWaFrame(graphics, x, y, cardW, CARD_H, dead ? 0xFF4A3840 : SakuraStyle.FRAME_INK, gold, hi);
+			if (active) {
+				SakuraStyle.drawWaFrame(graphics, x + 1, y + 1, cardW - 2, CARD_H - 2, SakuraStyle.FRAME_GOLD, SakuraStyle.FRAME_GOLD_HI, SakuraStyle.FRAME_GOLD_HI);
+			}
 		}
+
+		int nameLimit = cardW - (iron ? 16 : 4);
+		Component name = squadName(row);
+		String clipped = font.plainSubstrByWidth(name.getString(), nameLimit);
+		int nameW = font.width(clipped);
+		int nameColor = iron
+			? (dead ? TacticalFrame.TEXT_MUTED : TacticalFrame.TEXT)
+			: (dead ? SakuraStyle.INK_DISABLED : SakuraStyle.INK);
+		int nameY = y + (iron ? 5 : 3);
+		graphics.drawString(font, clipped, x + (cardW - nameW) / 2, nameY, nameColor, false);
+
+		int portraitX1 = x + (iron ? 5 : 3);
+		int portraitY1 = y + NAME_H + (iron ? 3 : 1);
+		int portraitX2 = x + cardW - (iron ? 5 : 3);
+		int portraitY2 = y + CARD_H - (iron ? 12 : BAR_PAD + BAR_H + 3);
+		drawPortrait(graphics, row, member, portraitX1, portraitY1, portraitX2, portraitY2, mouseX, mouseY);
 
 		String count = row.alive() + "/" + row.total();
 		int countW = font.width(count);
-		graphics.drawString(font, count, x + (cardW - countW) / 2, portraitY2 - 10, dead ? SakuraStyle.INK_DISABLED : SakuraStyle.INK, false);
+		int countColor = iron
+			? (dead ? TacticalFrame.TEXT_MUTED : TacticalFrame.TEXT)
+			: (dead ? SakuraStyle.INK_DISABLED : SakuraStyle.INK);
+		graphics.drawString(font, count, x + (cardW - countW) / 2, portraitY2 - 10, countColor, false);
 
-		int barX = x + BAR_PAD + 2;
-		int barW = cardW - (BAR_PAD + 2) * 2;
-		int barY = y + CARD_H - BAR_PAD - BAR_H - 2;
-		graphics.fill(barX, barY, barX + barW, barY + BAR_H, HP_BAR_BG);
+		int barX = x + (iron ? 6 : BAR_PAD + 2);
+		int barW = cardW - (iron ? 12 : (BAR_PAD + 2) * 2);
+		int barY = y + CARD_H - (iron ? 9 : BAR_PAD + BAR_H + 2);
+		int barBg = iron ? TacticalFrame.HP_TRACK : HP_BAR_BG;
+		int barColor = iron ? TacticalFrame.HP : HP_BAR_COLOR;
+		graphics.fill(barX, barY, barX + barW, barY + BAR_H, barBg);
 		int fill = Mth.clamp(Math.round(row.avgHealthPct() * barW), 0, barW);
 		if (fill > 0) {
-			graphics.fill(barX, barY, barX + fill, barY + BAR_H, HP_BAR_COLOR);
+			graphics.fill(barX, barY, barX + fill, barY + BAR_H, barColor);
 		}
 		if (showTransferBadge) {
 			int bx = x + cardW - BADGE - 2;
@@ -322,46 +355,86 @@ public final class SquadCardRenderer {
 		boolean selected,
 		boolean hovered,
 		int mouseX,
+		int mouseY,
+		Style style
+	) {
+		boolean iron = style == Style.IRON;
+		boolean dead = row.alive() <= 0;
+		if (iron) {
+			TacticalFrame.draw(graphics, x, y, HEAD_SIZE, HEAD_SIZE);
+			if (selected) {
+				graphics.fill(x + 3, y + 3, x + HEAD_SIZE - 3, y + HEAD_SIZE - 3, 0x55C4A574);
+			} else if (hovered) {
+				graphics.fill(x + 3, y + 3, x + HEAD_SIZE - 3, y + HEAD_SIZE - 3, 0x33FFE1A8);
+			}
+			if (selected) {
+				graphics.renderOutline(x, y, HEAD_SIZE, HEAD_SIZE, TacticalFrame.GOLD_HI);
+			}
+		} else {
+			int bg = dead ? CARD_PAPER_DEAD : CARD_PAPER;
+			graphics.fill(x, y, x + HEAD_SIZE, y + HEAD_SIZE, bg);
+			if (selected) {
+				graphics.fill(x, y, x + HEAD_SIZE, y + HEAD_SIZE, SELECTED_FILL);
+			}
+			if (hovered) {
+				graphics.fill(x, y, x + HEAD_SIZE, y + HEAD_SIZE, 0x33FFFFFF);
+			}
+			int gold = frameGold(false, selected, dead);
+			int hi = frameHi(false, selected, dead);
+			SakuraStyle.drawWaFrame(graphics, x, y, HEAD_SIZE, HEAD_SIZE, dead ? 0xFF4A3840 : SakuraStyle.FRAME_INK, gold, hi);
+		}
+
+		int pad = iron ? 4 : 2;
+		int portraitX1 = x + pad;
+		int portraitY1 = y + pad;
+		int portraitX2 = x + HEAD_SIZE - pad;
+		int portraitY2 = y + HEAD_SIZE - pad - HEAD_BAR_H - 1;
+		drawPortrait(graphics, row, member, portraitX1, portraitY1, portraitX2, portraitY2, mouseX, mouseY);
+
+		int barX = x + pad;
+		int barW = HEAD_SIZE - pad * 2;
+		int barY = y + HEAD_SIZE - HEAD_BAR_H - (iron ? 3 : 1);
+		int barBg = iron ? TacticalFrame.HP_TRACK : HP_BAR_BG;
+		int barColor = iron ? TacticalFrame.HP : HP_BAR_COLOR;
+		graphics.fill(barX, barY, barX + barW, barY + HEAD_BAR_H, barBg);
+		int fill = Mth.clamp(Math.round(row.avgHealthPct() * barW), 0, barW);
+		if (fill > 0) {
+			graphics.fill(barX, barY, barX + fill, barY + HEAD_BAR_H, barColor);
+		}
+	}
+
+	public static Component displayName(SquadArmyStatePayload.SquadRow row) {
+		return squadName(row);
+	}
+
+	@Nullable
+	public static NomosikEntity portrait(Minecraft mc, UUID squadId) {
+		return collectPortraits(mc).get(squadId);
+	}
+
+	public static void drawPortrait(
+		GuiGraphics graphics,
+		SquadArmyStatePayload.SquadRow row,
+		@Nullable NomosikEntity member,
+		int x1,
+		int y1,
+		int x2,
+		int y2,
+		int mouseX,
 		int mouseY
 	) {
 		boolean dead = row.alive() <= 0;
-		int bg = dead ? CARD_PAPER_DEAD : CARD_PAPER;
-		graphics.fill(x, y, x + HEAD_SIZE, y + HEAD_SIZE, bg);
-		if (selected) {
-			graphics.fill(x, y, x + HEAD_SIZE, y + HEAD_SIZE, SELECTED_FILL);
-		}
-		if (hovered) {
-			graphics.fill(x, y, x + HEAD_SIZE, y + HEAD_SIZE, 0x33FFFFFF);
-		}
-		int gold = frameGold(false, selected, dead);
-		int hi = frameHi(false, selected, dead);
-		SakuraStyle.drawWaFrame(graphics, x, y, HEAD_SIZE, HEAD_SIZE, dead ? 0xFF4A3840 : SakuraStyle.FRAME_INK, gold, hi);
-
-		int portraitPad = 2;
-		int portraitX1 = x + portraitPad;
-		int portraitY1 = y + portraitPad;
-		int portraitX2 = x + HEAD_SIZE - portraitPad;
-		int portraitY2 = y + HEAD_SIZE - portraitPad - HEAD_BAR_H - 1;
-		if (member != null && member.isAlive() && !dead) {
-			int scale = Mth.clamp((portraitY2 - portraitY1) / 2, 8, 16);
-			graphics.enableScissor(portraitX1, portraitY1, portraitX2, portraitY2);
+		if (member != null && member.isAlive() && !dead && x2 > x1 && y2 > y1) {
+			int scale = Mth.clamp((y2 - y1) / 2, 8, PORTRAIT_SCALE_MAX);
+			graphics.enableScissor(x1, y1, x2, y2);
 			try {
 				InventoryScreen.renderEntityInInventoryFollowsMouse(
-					graphics, portraitX1, portraitY1, portraitX2, portraitY2, scale, 0.0625F, (float) mouseX, (float) mouseY, member);
+					graphics, x1, y1, x2, y2, scale, 0.0625F, (float) mouseX, (float) mouseY, member);
 			} finally {
 				graphics.disableScissor();
 			}
 		} else {
-			drawFallbackIcon(graphics, row, portraitX1, portraitY1, portraitX2 - portraitX1, portraitY2 - portraitY1, dead);
-		}
-
-		int barX = x + 2;
-		int barW = HEAD_SIZE - 4;
-		int barY = y + HEAD_SIZE - HEAD_BAR_H - 1;
-		graphics.fill(barX, barY, barX + barW, barY + HEAD_BAR_H, HP_BAR_BG);
-		int fill = Mth.clamp(Math.round(row.avgHealthPct() * barW), 0, barW);
-		if (fill > 0) {
-			graphics.fill(barX, barY, barX + fill, barY + HEAD_BAR_H, HP_BAR_COLOR);
+			drawFallbackIcon(graphics, row, x1, y1, Math.max(0, x2 - x1), Math.max(0, y2 - y1), dead);
 		}
 	}
 
@@ -511,10 +584,28 @@ public final class SquadCardRenderer {
 		graphics.pose().popPose();
 	}
 
-	private static void drawChevron(GuiGraphics graphics, int x, int y, boolean left, int mouseX, int mouseY, boolean enabled) {
+	private static void drawChevron(
+		GuiGraphics graphics,
+		int x,
+		int y,
+		boolean left,
+		int mouseX,
+		int mouseY,
+		boolean enabled,
+		Style style
+	) {
 		boolean hovered = enabled && hitRect(x, y, CHEVRON_W, CARD_H, mouseX, mouseY);
-		SakuraStyle.drawButton(graphics, x, y, CHEVRON_W, CARD_H, hovered, enabled);
-		int color = enabled ? SakuraStyle.INK : SakuraStyle.INK_DISABLED;
+		if (style == Style.IRON) {
+			TacticalFrame.draw(graphics, x, y, CHEVRON_W, CARD_H);
+			if (hovered) {
+				graphics.fill(x + 1, y + 1, x + CHEVRON_W - 1, y + CARD_H - 1, 0x33FFE1A8);
+			}
+		} else {
+			SakuraStyle.drawButton(graphics, x, y, CHEVRON_W, CARD_H, hovered, enabled);
+		}
+		int color = style == Style.IRON
+			? (enabled ? TacticalFrame.TEXT : TacticalFrame.TEXT_MUTED)
+			: (enabled ? SakuraStyle.INK : SakuraStyle.INK_DISABLED);
 		int cx = x + CHEVRON_W / 2;
 		int cy = y + CARD_H / 2;
 		int dir = left ? -1 : 1;
